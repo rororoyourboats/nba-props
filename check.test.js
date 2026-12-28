@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseProps, rate, chance } from './lib/check.js';
+import { parseProps, rate, chance, toOdds, oddsCost } from './lib/check.js';
 const P = ['Nikola Jokic', 'Devin Booker', 'Jalen Green', 'Draymond Green', 'Shai Gilgeous-Alexander', 'RJ Barrett', "De'Aaron Fox"].map((name, i) => ({ id: i, name }));
 const one = s => { const r = parseProps(s, P)[0]; return r.error ? r.error : [r.player.name.split(' ').at(-1), r.stat, r.side, r.line]; };
 test('reads common ways of writing a prop', () => {
@@ -22,4 +22,7 @@ test('chances stay between neighbouring quotes; under is the complement', () => 
   const c = chance(st, 22).p; assert.ok(c < 0.7 && c > 0.4); assert.equal(chance(st, 20).p, 0.7); assert.ok(chance(st, 30).p < 0.4);
   const pl = { name: 'X', stats: { pts: st } }, r = s => rate({ player: pl, stat: 'pts', line: 22, side: s }).p; assert.ok(Math.abs(r('over') + r('under') - 1) < 1e-9);
   assert.match(rate({ player: { name: 'X', out: true }, stat: 'pts', line: 5, side: 'over' }).error, /out/);
+});
+test('American odds convert both ways', () => {
+  assert.equal(toOdds(oddsCost(-250)), '−250'); assert.equal(toOdds(oddsCost(150)), '+150'); assert.equal(toOdds(0.5), '+100');
 });

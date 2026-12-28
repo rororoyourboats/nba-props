@@ -71,19 +71,21 @@ const at = (r, k) => r.lines.find(l => l.line === r[k]);
 const qualified = rows.filter(r => at(r, 'net').net.edge > 0).map(r => pick('edge', r, at(r, 'net'), at(r, 'net').net));
 const had = log.filter(p => p.date === today && p.group === 'watch').length;
 const watch = rows.map(r => pick('watch', r, at(r, 'top'), at(r, 'top').raw)).filter(p => p.edge > 0).sort((a, b) => b.edge - a.edge).filter(p => !log.some(q => q.id === p.id)).slice(0, Math.max(0, WATCH - had));
+const flat = rows.flatMap(r => r.lines.filter(l => l.usable).map(l => ({ id: r.id, who: r.id, game: r.game, ticker: l.ticker, name: r.name, team: r.team, opp: r.opp, home: r.home, stat: r.stat, injury: r.injury?.status ?? null, line: l.line, bid: l.bid, ask: l.ask, mid: (l.bid + l.ask) / 2, model: l.model })));
+const top = Object.fromEntries([-250, -200, -150, -110, 100].map(o => [o, likeliest(flat, cal.blend, 10, o)]));
+const had10 = log.some(p => p.date === today && p.group === 'top10');
+const top10 = had10 ? [] : top[-250].map(t => pick('top10', t, t, t));
 // Log once a day, close to the first tip, when prices and injury news are settled.
 const soon = games.length && Math.min(...games.map(g => Date.parse(g.tip))) - now < 2 * 3600e3;
-if (process.env.CI && soon) log = picks.record(log, [...qualified, ...watch]);
+if (process.env.CI && soon) log = picks.record(log, [...qualified, ...top10, ...watch]);
 
-const flat = rows.flatMap(r => r.lines.filter(l => l.usable).map(l => ({ who: r.id, name: r.name, team: r.team, opp: r.opp, home: r.home, stat: r.stat, injury: r.injury?.status ?? null, line: l.line, bid: l.bid, ask: l.ask, mid: (l.bid + l.ask) / 2, model: l.model })));
-const top = Object.fromEntries([95, 90, 80, 70].map(c => [c, likeliest(flat, cal.blend, 10, c / 100)]));
 writeJSON(path.join(CACHE, 'tonight.json'), { today, built: now.toISOString(), players, top });
-const data = { top, players, today, built: now.toISOString(), games: view, rows, log: log.slice(-300), sum: { edge: picks.summary(log, 'edge'), watch: picks.summary(log, 'watch') },
+const data = { top, players, today, built: now.toISOString(), games: view, rows, log: log.slice(-300), sum: { edge: picks.summary(log, 'edge'), top10: picks.summary(log, 'top10'), watch: picks.summary(log, 'watch') },
   cal: { w: cal.blend.w, through: cal.through, report: { split: cal.report.split, test: cal.report.test, games: cal.report.games, logloss: cal.report.logloss, picks: cal.report.picks, top: cal.report.top, perStat: cal.report.perStat } } };
 const html = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8').replace('/*CHECK*/', () => fs.readFileSync(path.join(ROOT, 'lib/check.js'), 'utf8').replace(/^export /gm, ''))
   .replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c'));
 const file = path.join(ROOT, 'today.html'); fs.writeFileSync(file, html);
-console.log(`${games.length} games, ${rows.length} player props, ${qualified.length} with a net edge after blending and fees, ${process.env.CI && soon ? watch.length : 0} watch picks logged`);
+console.log(`${games.length} games, ${rows.length} player props, ${qualified.length} with a net edge after blending and fees, ${process.env.CI && soon ? top10.length + watch.length : 0} paper picks logged`);
 if (unmatched.size) console.log('No model data for:', [...unmatched].join(', '));
 console.log('Wrote', file);
 if (process.argv.includes('--open')) exec(`start "" "${file}"`);

@@ -72,11 +72,13 @@ report.perStat = Object.keys(cs).map(s => {
 console.table(report.perStat);
 console.log(JSON.stringify(report.logloss), 'gain', report.gain); console.table(report.byStat); console.table(report.picks); console.table(report.calib);
 // Does the daily top 10 hit as often as it claims?
-report.top = [0.95, 0.9, 0.8, 0.7].map(cap => {
-  const p = Object.values(Object.groupBy(test, r => r.date)).flatMap(d => likeliest(d, c, 10, cap)).map(r => ({ ...r, hit: r.side === 'yes' ? r.won : 1 - r.won }));
+const evalTop = (rs, cap) => {
+  const p = Object.values(Object.groupBy(rs, r => r.date)).flatMap(d => likeliest(d, c, 10, cap)).map(r => ({ ...r, hit: r.side === 'yes' ? r.won : 1 - r.won }));
   const [hit, lo, hi] = boot(p, r => r.hit), [pnl, pl, ph] = boot(p, r => r.hit - r.cost - fee(r.cost));
-  return { cap, n: p.length, said: p.reduce((s, r) => s + r.p, 0) / p.length, hit, lo, hi, cents: pnl * 100, cLo: pl * 100, cHi: ph * 100 };
-});
+  return { cap, n: p.length, odds: p.reduce((s, r) => s + r.all, 0) / p.length, said: p.reduce((s, r) => s + r.p, 0) / p.length, hit, lo, hi, cents: pnl * 100, cLo: pl * 100, cHi: ph * 100 };
+};
+for (const [k, rs] of [['tuning period', train], ['test period', test]]) { console.log(k); console.table([-250, -200, -150, -110, 100].map(o => evalTop(rs, o))); }
+report.top = [-250, -200, -150, -110, 100].map(o => evalTop(rows, o));
 console.table(report.top);
 // Lines Kalshi doesn't quote: hide each inner line, rebuild it from its neighbours, and score that.
 {

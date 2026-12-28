@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simulate, Season, STATS } from './lib/model.js';
-import { bestSide, blend, fitBlend } from './lib/blend.js';
+import { bestSide, blend, fitBlend, likeliest } from './lib/blend.js';
 import { fee, gameKey } from './lib/kalshi.js';
 import { normName } from './lib/util.js';
 import { settle } from './lib/picks.js';
@@ -42,4 +42,9 @@ test('losing a teammate raises the others\' projected minutes', () => {
   for (let i = 0; i < 12; i++) S.add({ date: '2026-11-' + (i + 10), home: { id: 'A', abbr: 'A' }, away: { id: 'B', abbr: 'B' }, rows: [...side('A'), ...side('B')] });
   const m = out => S.projectTeam('A', 'B', new Set(out)).players.find(p => p.id === 'A1').min;
   assert.ok(m(['A0']) > m([]));
+});
+test('likeliest never lists odds worse than the limit after fees', () => {
+  const r = (who, mid) => ({ who, mid, model: mid, bid: mid - 0.01, ask: mid + 0.01 }), c = { a: 0, b: 1, w: 0 };
+  const out = likeliest([r(1, 0.94), r(2, 0.68), r(3, 0.33), r(4, 0.71)], c, 10, -250);
+  assert.ok(out.every(x => x.all <= 250 / 350)); assert.deepEqual(out.slice(0, 2).map(x => [x.who, x.side]), [[2, 'yes'], [3, 'no']]);
 });
