@@ -1,0 +1,2 @@
+{ "name": "nba-props", "private": true, "type": "module",
+  "scripts": { "daily": "node daily.js", "backtest": "node backtest.js", "test": "node --test" } }

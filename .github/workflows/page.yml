@@ -1,0 +1,38 @@
+name: Update page
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+  schedule: # UTC; about 8am to 11pm Eastern
+    - cron: '7,37 13-23 * * *'
+    - cron: '7,37 0-3 * * *'
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: page }
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/cache@v6
+        with: { path: data/cache/games.json, key: 'games-${{ github.run_id }}', restore-keys: games- }
+      - run: node --test
+      - run: node daily.js
+      - name: Save paper record
+        run: |
+          git add data/picks.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update paper record"
+          git pull --rebase
+          git push
+      - run: mkdir _site && cp today.html _site/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: _site }
+      - uses: actions/deploy-pages@v5
+        id: deploy
